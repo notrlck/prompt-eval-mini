@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Evaluate baseline outputs (must exit 0)
+        run: python runner/eval_run.py --suite evals/sample_suite.jsonl --outputs evals/baseline_outputs.jsonl
+
+      - name: JSON output smoke check
+        run: |
+          python runner/eval_run.py --json > eval-report.json
+          python -m json.tool eval-report.json > /dev/null

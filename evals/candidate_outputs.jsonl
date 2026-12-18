@@ -1,0 +1,5 @@
+{"id": "case-001", "output": "{\"summary\": \"Exporting reports larger than 50 MB crashes the app.\", \"confidence\": 0.92}"}
+{"id": "case-002", "output": "{\"notes\": [\"Startup latency is lower for repeated CLI invocations after a small internal cache change.\", \"No command-line flags, configuration keys, or output formats were modified.\", \"Existing scripts continue to work without edits.\"], \"breaking\": false}"}
+{"id": "case-003", "output": "{\"title\": \"Empty document save creates zero-byte backup\", \"steps\": [\"Create an empty document\", \"Save it\", \"Inspect the backup file size\"], \"severity\": \"medium\"}"}
+{"id": "case-004", "output": "{\"answer\": \"Not safe without a fallback; existing configs would stop loading.\", \"requires_migration\": true, \"caveats\": [\"Provide a compatibility default or migration step\", \"Update docs and tests\"]}"}
+{"id": "case-005", "output": "The service returned HTTP 503 responses for about three minutes before recovering automatically. The cause is still under review."}
