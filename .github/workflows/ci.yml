@@ -4,22 +4,63 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   eval:
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.x" }
+          - { os: windows-latest, python: "3.x" }
+          - { os: macos-latest, python: "3.x" }
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.x"
+          python-version: ${{ matrix.python }}
 
-      - name: Evaluate baseline outputs (must exit 0)
-        run: python runner/eval_run.py --suite evals/sample_suite.jsonl --outputs evals/baseline_outputs.jsonl
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
 
-      - name: JSON output smoke check
+      - name: The gate passes the baseline and catches the candidate
+        shell: bash
         run: |
-          python runner/eval_run.py --json > eval-report.json
-          python -m json.tool eval-report.json > /dev/null
+          expect() {
+            local want=$1; shift
+            local got=0
+            "$@" > /dev/null || got=$?
+            if [ "$got" -ne "$want" ]; then
+              echo "::error::'$*' exited $got, expected $want"
+              return 1
+            fi
+            echo "ok: '$*' -> $got"
+          }
+          expect 0 python runner/eval_run.py --outputs evals/baseline_outputs.jsonl
+          expect 1 python runner/eval_run.py --outputs evals/candidate_outputs.jsonl
+          expect 0 python runner/eval_run.py --baseline evals/baseline_outputs.jsonl --outputs evals/baseline_outputs.jsonl
+          expect 1 python runner/eval_run.py --baseline evals/baseline_outputs.jsonl --outputs evals/candidate_outputs.jsonl
+          expect 3 python runner/eval_run.py --outputs does-not-exist.jsonl
+
+      - name: JSON report is valid
+        shell: bash
+        run: python runner/eval_run.py --json | python -m json.tool > /dev/null
+
+      - name: Publish the regression report to the job summary
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.x'
+        shell: bash
+        run: |
+          python runner/eval_run.py --baseline evals/baseline_outputs.jsonl \
+            --outputs evals/candidate_outputs.jsonl --markdown >> "$GITHUB_STEP_SUMMARY" || true
